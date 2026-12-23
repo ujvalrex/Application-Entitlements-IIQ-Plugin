@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE Plugin PUBLIC "sailpoint.dtd" "sailpoint.dtd">
-<Plugin displayName="Application Entitlements Plugin" minSystemVersion="8.0" name="ApplicationEntitlementsPlugin" rightRequired="ManageApplication" version="1.0.1">
+<Plugin displayName="Application Entitlements Plugin" minSystemVersion="8.0" name="ApplicationEntitlementsPlugin" rightRequired="ManageApplication" version="2.0">
 	<Attributes>
 		<Map>
 			<entry key="minUpgradableVersion" value="0.1"/>
