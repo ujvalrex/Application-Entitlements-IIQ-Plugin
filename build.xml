@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project name="ApplicationEntitlementsPlugin" default="package">
-	<!-- allow overriding of build properties -->
-	
+	<!-- Property precedence (first one wins): -Diiq.home=... on the command line,
+	     then build.local.properties (not committed), then the IIQ_HOME environment
+	     variable, then build.properties. -->
+	<property file="build.local.properties"/>
+	<property environment="env"/>
+	<condition property="iiq.home" value="${env.IIQ_HOME}">
+		<isset property="env.IIQ_HOME"/>
+	</condition>
 	<property file="build.properties"/>
 	<property name="buildPlugins" location="build"/>
 	<property name="pluginBase" location="." />
@@ -10,13 +16,30 @@
 	<property name="pluginLib" location="${pluginBuild}/lib" />
 	<property name="pluginClasses" location="${pluginBuild}/classes" />
 	<property name="pluginContents" location="${pluginBuild}/contents" />
+	<property name="pluginZip" location="${pluginBuild}/dist/${pluginName}.${version}.zip" />
 
-	 <target name="clean">
-        <echo message="Starting clean target"/>
-        <delete dir="${buildPlugins}"/>
-    </target>
-	
-	<target name="package">
+	<!-- Removes compiler argument files and the _backup folder (local-only files that must not be committed). .vscode is kept and ignored by git instead. -->
+	<target name="clean-ide">
+		<delete dir="${pluginBase}/_backup"/>
+		<delete>
+			<fileset dir="${pluginBase}" includes="javac.*.args"/>
+		</delete>
+	</target>
+
+	<target name="clean" depends="clean-ide">
+		<echo message="Starting clean target"/>
+		<delete dir="${buildPlugins}"/>
+	</target>
+
+	<target name="check-iiq-home">
+		<fail unless="iiq.home"
+		      message="iiq.home is not set. Run: ant -Diiq.home=/path/to/identityiq package (or set IIQ_HOME)."/>
+		<available file="${iiq.home}/WEB-INF/lib" type="dir" property="iiq.home.valid"/>
+		<fail unless="iiq.home.valid"
+		      message="${iiq.home}/WEB-INF/lib was not found. Check that iiq.home points to the IdentityIQ web application folder."/>
+	</target>
+
+	<target name="package" depends="check-iiq-home">
 		<mkdir dir="${pluginClasses}" />
 
 		<javac srcdir="${pluginSrc}" destdir="${pluginClasses}"
@@ -54,7 +77,7 @@
 			</fileset>
 		</copy>
 
-		<zip encoding="UTF-8" baseDir="${pluginContents}" destfile="${pluginBuild}/dist/${pluginName}.${version}.zip">
+		<zip encoding="UTF-8" baseDir="${pluginContents}" destfile="${pluginZip}">
 		</zip>
 	</target>
 
@@ -74,7 +97,16 @@
 			</fileset>
 		</copy>
 
-		<zip encoding="UTF-8" baseDir="${pluginContents}" destfile="${pluginBuild}/dist/${pluginName}.${version}.zip">
+		<zip encoding="UTF-8" baseDir="${pluginContents}" destfile="${pluginZip}">
 		</zip>
 	</target>
+
+	<!-- Writes <zip>.sha256 next to the ZIP, in the format "sha256sum -c" reads. -->
+	<target name="checksum">
+		<checksum file="${pluginZip}" algorithm="SHA-256" fileext=".sha256" format="MD5SUM"/>
+		<echo message="Wrote ${pluginZip}.sha256"/>
+	</target>
+
+	<!-- What CI runs: build the ZIP, then its checksum. -->
+	<target name="release" depends="package,checksum"/>
 </project>

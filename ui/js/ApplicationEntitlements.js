@@ -42,7 +42,7 @@ function applicationEntitlementsExec() {
             }
         };
 
-        var RESTURLAPPNAME = PluginHelper.getPluginRestUrl("ApplicationEntitlementsPlugin/applicationName?applicationId=" + applicationID);
+        var RESTURLAPPNAME = PluginHelper.getPluginRestUrl("ApplicationEntitlementsPlugin/applicationName?applicationId=" + encodeURIComponent(applicationID));
 
         fetch(RESTURLAPPNAME, requestOptions).then(response => {
             if (!response.ok) {
@@ -127,7 +127,7 @@ async function applicationEntitlementsLoad_GetAllDetails(applicationID) {
 		}
 	};
 
-    var RESTURL = PluginHelper.getPluginRestUrl("ApplicationEntitlementsPlugin/entitlements?applicationId=" + applicationID + "&start=" + applicationEntitlementsPaginationVars.start + "&limit=" + applicationEntitlementsPaginationVars.limit + "&q=" + encodeURIComponent(applicationEntitlementsPaginationVars.query) + "&attributeType=" + encodeURIComponent(applicationEntitlementsPaginationVars.entitlementAttributeType));
+    var RESTURL = PluginHelper.getPluginRestUrl("ApplicationEntitlementsPlugin/entitlements?applicationId=" + encodeURIComponent(applicationID) + "&start=" + applicationEntitlementsPaginationVars.start + "&limit=" + applicationEntitlementsPaginationVars.limit + "&q=" + encodeURIComponent(applicationEntitlementsPaginationVars.query) + "&attributeType=" + encodeURIComponent(applicationEntitlementsPaginationVars.entitlementAttributeType));
 
     await fetch(RESTURL, requestOptions).then(response => {
 		if (!response.ok) {
@@ -140,9 +140,9 @@ async function applicationEntitlementsLoad_GetAllDetails(applicationID) {
 		var applicationEntitlementsFromREST = data;
 
         //Construct the HTML table body based on the response data...
-        var finalUpdatedBody = "";
+        var entitlementDetailsEntries = [];
         if (applicationEntitlementsFromREST) {
-            var entitlementDetailsEntries = Object.values(applicationEntitlementsFromREST.entitlements || {});
+            entitlementDetailsEntries = Object.values(applicationEntitlementsFromREST.entitlements || {});
             applicationEntitlementsPaginationVars.totalCount = applicationEntitlementsFromREST.totalCount || 0;
             applicationEntitlementsRenderRows(entitlementDetailsEntries);
             applicationEntitlementsUpdatePaginationUI();
@@ -157,7 +157,7 @@ async function applicationEntitlementsLoad_GetAllDetails(applicationID) {
         }
 	}).catch(error => {
 		console.error("Error:", error);
-        errorElmVal.innerHTML = "Error fetching entitlements: " + error.message;
+        errorElmVal.textContent = "Error fetching entitlements: " + error.message;
         errorElmVal.style.display = "block";
 	});
 }
@@ -165,30 +165,52 @@ async function applicationEntitlementsLoad_GetAllDetails(applicationID) {
 function applicationEntitlementsRenderRows(entitlementDetailsEntries) {
     var tbodyVal = document.getElementById("entitlementsTableBody");
 
-    var finalUpdatedBody = "";
-    if (entitlementDetailsEntries) {
-        entitlementDetailsEntries.forEach(function (attributeValue) {
-            //Construct the HyperLink URL for the entitlement value to view the ManagedAttribute Object details...
-            var managedAttributeURL = SailPoint.CONTEXT_PATH + "/define/groups/editAccountGroup.jsf?editForm:id=" + attributeValue.managedAttributeID + "&SelectedId=" + attributeValue.managedAttributeID + "&forceLoad=true";            
-            finalUpdatedBody += "<tr class=\"appEntitlements-row\">" +
-                                "<td><a href=\"" + managedAttributeURL + "\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"unboldFakeLink\"> " + attributeValue.managedAttributeID + "</a></td>" +
-                                "<td>" + attributeValue.attributeName + "</td>" +
-                                "<td>" + attributeValue.entitlementDisplayName + "</td>" +
-                                "<td>" + attributeValue.entitlementValue + "</td>" +
-                                "<td>" + attributeValue.entitlementOwner + "</td>" +
-                                "<td class=\"appEntitlements-requestable-cell\">" + 
-                                    (attributeValue.isRequestable === "true" ? applicationEntitlementsRequestableTrueSvg() : applicationEntitlementsRequestableFalseSvg()) +
-                                "</td>" +
-                                "</tr>";
-        });
-    }
-    tbodyVal.innerHTML = finalUpdatedBody;
+    //Clear the existing rows, then add one DOM-built row per entitlement (no HTML string concatenation)...
+    tbodyVal.textContent = "";
+    (entitlementDetailsEntries || []).forEach(function (attributeValue) {
+        tbodyVal.appendChild(applicationEntitlementsBuildRow(attributeValue));
+    });
 
     // Update the layout of the tab to ensure proper rendering after content changes
     var myAppTab = Ext.getCmp("appTab");
     if (myAppTab) {
         myAppTab.updateLayout();
     }
+}
+
+function applicationEntitlementsBuildRow(attributeValue) {
+    var tr = document.createElement("tr");
+    tr.className = "appEntitlements-row";
+
+    //ID cell: HyperLink to view the ManagedAttribute Object details. The id is URL-encoded and the text is set with textContent...
+    var idCell = document.createElement("td");
+    var idLink = document.createElement("a");
+    var encodedID = encodeURIComponent(attributeValue.managedAttributeID);
+    idLink.href = SailPoint.CONTEXT_PATH + "/define/groups/editAccountGroup.jsf?editForm:id=" + encodedID + "&SelectedId=" + encodedID + "&forceLoad=true";
+    idLink.target = "_blank";
+    idLink.rel = "noopener noreferrer";
+    idLink.className = "unboldFakeLink";
+    idLink.textContent = attributeValue.managedAttributeID;
+    idCell.appendChild(idLink);
+    tr.appendChild(idCell);
+
+    //Attribute, Display Name, Value and Owner cells: plain text only...
+    [attributeValue.attributeName,
+     attributeValue.entitlementDisplayName,
+     attributeValue.entitlementValue,
+     attributeValue.entitlementOwner].forEach(function (cellValue) {
+        var cell = document.createElement("td");
+        cell.textContent = (cellValue === null || cellValue === undefined) ? "" : cellValue;
+        tr.appendChild(cell);
+    });
+
+    //Requestable cell: the SVG icons are fixed strings defined in this file, not server data...
+    var requestableCell = document.createElement("td");
+    requestableCell.className = "appEntitlements-requestable-cell";
+    requestableCell.innerHTML = (attributeValue.isRequestable === "true" ? applicationEntitlementsRequestableTrueSvg() : applicationEntitlementsRequestableFalseSvg());
+    tr.appendChild(requestableCell);
+
+    return tr;
 }
 
 function applicationEntitlementsRequestableTrueSvg() {
@@ -449,7 +471,7 @@ function applicationEntitlementsGetAllEntitlementAttributeTypes(applicationID) {
         }
     };
 
-    var RESTAPPENTTYPEURL = PluginHelper.getPluginRestUrl("ApplicationEntitlementsPlugin/entitlementAttributeTypes?applicationId=" + applicationID);
+    var RESTAPPENTTYPEURL = PluginHelper.getPluginRestUrl("ApplicationEntitlementsPlugin/entitlementAttributeTypes?applicationId=" + encodeURIComponent(applicationID));
 
     fetch(RESTAPPENTTYPEURL, requestOptions).then(response => {
         if (!response.ok) {
@@ -575,4 +597,8 @@ var applicationEntitlementsPaginationVars = {
     query: "",
     entitlementAttributeType: ""
 };
-applicationEntitlementsExec();
+//Run only once, even if the script is injected twice (manifest.xml has one snippet per right: ViewApplication and ManageApplication)...
+if (!window.applicationEntitlementsInitialized) {
+    window.applicationEntitlementsInitialized = true;
+    applicationEntitlementsExec();
+}

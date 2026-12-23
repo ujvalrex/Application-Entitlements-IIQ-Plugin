@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE Plugin PUBLIC "sailpoint.dtd" "sailpoint.dtd">
-<Plugin displayName="Application Entitlements Plugin" minSystemVersion="8.0" name="ApplicationEntitlementsPlugin" rightRequired="" version="1.0">
+<Plugin displayName="Application Entitlements Plugin" minSystemVersion="8.0" name="ApplicationEntitlementsPlugin" rightRequired="ManageApplication" version="1.0.1">
 	<Attributes>
 		<Map>
 			<entry key="minUpgradableVersion" value="0.1"/>
@@ -14,7 +14,7 @@
 			<entry key="snippets">
 				<value>
 					<List>
-						<Snippet regexPattern="^(.*(define/applications/application.jsf)).*" rightRequired="">
+						<Snippet regexPattern="^(.*(define/applications/application.jsf)).*" rightRequired="ManageApplication">
 							<Scripts>
 								<String>ui/js/ApplicationEntitlements.js</String>
 							</Scripts>
