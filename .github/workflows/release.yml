@@ -1,0 +1,33 @@
+name: Release
+
+# Runs when you push a version tag, for example: git tag v1.0.2 && git push origin v1.0.2
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    # SailPoint's jars are licensed, so the build runs on a runner that has an IdentityIQ
+    # install. That runner needs Java, Ant and the GitHub CLI (gh), and an Actions variable
+    # named IIQ_HOME (Settings > Secrets and variables > Actions > Variables) that holds the
+    # path to its identityiq folder.
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the plugin ZIP and its SHA-256 checksum
+        run: ant "-Diiq.home=${{ vars.IIQ_HOME }}" release
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "${{ github.ref_name }}"
+          build/ApplicationEntitlementsPlugin/dist/*.zip
+          build/ApplicationEntitlementsPlugin/dist/*.zip.sha256
+          --title "${{ github.ref_name }}"
+          --generate-notes
